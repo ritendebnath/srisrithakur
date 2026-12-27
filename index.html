@@ -1159,7 +1159,7 @@ const REVIEWED_RESOURCES={1:"the-message-volume-1",3:"the-message-volume-3",4:"t
 function libraryCard(item){
   const url=safeUrl(item.url), sourcePage=safeUrl(item.sourcePage), tone=["#8E5520","#13235B","#5E4A3A","#6B5B3E","#3F5560"][Number(item.id)%5];
   const location=item.delivery==="hosted"?"Hosted here with permission":"Original source";
-  const detail=REVIEWED_RESOURCES[item.id] || `resource-${item.id}`;
+  const detail=REVIEWED_RESOURCES[item.id] || item.detailSlug || `resource-${item.id}`;
   return `<article class="card book"><div class="spine en" style="background:${tone}">${esc((item.format||"Link").toUpperCase())}</div><div style="display:grid;gap:8px;min-width:0"><span class="eyebrow">${esc(item.group)} · ${esc(item.format)}</span><h3>${detail?`<a href="/library/${detail}">${esc(item.title)}</a>`:esc(item.title)}</h3><p class="small muted">${esc(item.category||"Resource")} · ${esc(item.language)}</p><div class="meta"><span>${esc(location)}</span></div><div class="library-actions">${detail?`<a class="textlink" href="/library/${detail}">Resource details</a>`:""}${url?`<a class="textlink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${item.delivery==="hosted"?"Open resource":"Open source"}</a>`:"<span class=\"small muted\">Source link unavailable</span>"}</div></div></article>`;
 }
 function filteredLibrary(){

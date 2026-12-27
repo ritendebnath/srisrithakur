@@ -3,6 +3,8 @@
 import html
 import json
 import importlib.util
+import re
+import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,6 +14,10 @@ spec = importlib.util.spec_from_file_location('reviewed_resources', ROOT / 'tool
 reviewed_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reviewed_module)
 REVIEWED = reviewed_module.REVIEWED
+INTRODUCTIONS = {
+    241: ('Satyanusaran, also known in English as The Pursuit of Truth, presents Sri Sri Thakur Anukulchandra’s reflections on spiritual life and conduct. The linked English edition begins with an account of how the work came to be written.', 'The introduction relates that Atulchandra Bhattacharya asked Thakur to record his thoughts, which he wrote in a notebook at Himaitpur. The book then offers reflections for readers seeking to put its ideas into practice.'),
+    256: ('Destiny Demystified is a book by Dr. Debesh C. Patra, published by the Institute of Indo-Aryan Studies, that discusses destiny through Sri Sri Thakur Anukulchandra’s perspective.', 'Its contents include a case study, chapters on destiny and disease, and appendices on death and correspondence. The book presents a devotional interpretation; its discussions of illness and treatment should not replace medical care.'),
+}
 
 def esc(value):
     return html.escape(str(value or ''), quote=True)
@@ -21,6 +27,17 @@ def safe(url):
         return url if urlsplit(url).scheme in ('http', 'https') and urlsplit(url).netloc else ''
     except ValueError:
         return ''
+
+def make_slug(item):
+    def words(text):
+        ascii_text = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower()
+        return re.sub(r'[^a-z0-9]+', '-', ascii_text).strip('-')
+    title = words(item.get('title', ''))
+    if len(re.sub(r'[^a-z]', '', title)) < 3:
+        title = words(item.get('category', '')) or words(item.get('group', '')) or 'resource'
+    language = words(item.get('language', '')) if item.get('language') not in ('', 'Unspecified') else ''
+    base = '-'.join(filter(None, (title[:70].strip('-'), language)))
+    return f'{base}-{int(item["id"])}'
 
 def build():
     data = json.loads((ROOT / 'data/library/resources.json').read_text(encoding='utf-8'))
@@ -32,10 +49,11 @@ def build():
     start, end = '<!-- CATALOG PAGES START -->', '<!-- CATALOG PAGES END -->'
     if start in sitemap:
         sitemap = sitemap[:sitemap.index(start)] + sitemap[sitemap.index(end)+len(end):]
-    entries = []
+    entries, redirects = [], []
     for item in resources:
         rid = int(item['id'])
-        slug = REVIEWED[rid][0] if rid in REVIEWED else f'resource-{rid}'
+        slug = REVIEWED[rid][0] if rid in REVIEWED else item.get('detailSlug') or make_slug(item)
+        item['detailSlug'] = slug
         if rid in REVIEWED:
             continue
         title, group, category = item['title'], item['group'], item['category']
@@ -43,18 +61,27 @@ def build():
         url, source_page = safe(item.get('sourceUrl', '')), safe(item.get('sourcePage', ''))
         canonical = f'{SITE}/library/{slug}'
         host = urlsplit(url).netloc if url else ''
-        description = f'{title} is listed in {category or group}, in the Sri Sri Thakur resource catalog.'
+        description = INTRODUCTIONS.get(rid, (f'{title}. {category or group}. {language}; {fmt}. Explore the catalog record and original source.', ''))[0]
+        introduction = (f'<h2>Summary</h2><p>{esc(INTRODUCTIONS[rid][1])}</p>' if rid in INTRODUCTIONS else '<p>A detailed introduction is awaiting review of the source.</p>')
         source_credit = f'<p>Source: <a href="{esc(source_page or url)}" rel="noopener noreferrer">{esc(host)}</a>.</p>' if url else '<p>The catalog does not include a source link for this item.</p>'
         action = f'<p><a class="button" href="{esc(url)}" rel="noopener noreferrer">Open original resource</a></p><p>The resource opens on its original website; download availability depends on that site.</p>' if url else '<p>A resource link is not currently available.</p>'
-        page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Sri Sri Thakur Digital Library</title><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(canonical)}"><link rel="icon" href="/images/favicon-32.png" sizes="32x32"><style>body{{margin:0;color:#1f211d;background:white;font:16px/1.7 system-ui,sans-serif}}a{{color:#86531f}}header,main,footer{{max-width:760px;margin:auto;padding:24px}}header{{border-bottom:1px solid #ecebe6}}main{{padding-top:64px;padding-bottom:80px}}h1{{font-size:clamp(2.2rem,6vw,3.7rem);line-height:1.1;letter-spacing:-.035em}}h2{{margin-top:2em}}.eyebrow{{color:#9a5f24;text-transform:uppercase;letter-spacing:.06em;font-size:.75rem}}.lead{{font-size:1.2rem}}.button{{display:inline-block;background:#1f211d;color:white;padding:12px 22px;border-radius:30px;text-decoration:none}}footer{{border-top:1px solid #ecebe6;color:#5a5c56;font-size:.9rem}}</style></head><body><header><a href="/">Sri Sri Thakur</a> · <a href="/library">Digital Library</a></header><main><p class="eyebrow">{esc(group)} · {esc(fmt.upper())}</p><h1>{esc(title)}</h1><p class="lead">{esc(description)}</p><h2>Resource details</h2><p>Collection: {esc(category or group)}<br>Language: {esc(language)}<br>Format: {esc(fmt)}</p><p>A detailed introduction is awaiting review of the source.</p>{source_credit}<h2>Open the resource</h2>{action}<p><a href="/library">← Return to the library</a></p></main><footer>Independent, non-commercial initiative. Not affiliated with Satsang, Deoghar.</footer></body></html>'''
+        page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Sri Sri Thakur Digital Library</title><meta name="description" content="{esc(description[:200])}"><link rel="canonical" href="{esc(canonical)}"><meta property="og:type" content="website"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary"><link rel="icon" href="/images/favicon-32.png" sizes="32x32"><style>body{{margin:0;color:#1f211d;background:white;font:16px/1.7 system-ui,sans-serif}}a{{color:#86531f}}header,main,footer{{max-width:760px;margin:auto;padding:24px}}header{{border-bottom:1px solid #ecebe6}}main{{padding-top:64px;padding-bottom:80px}}h1{{font-size:clamp(2.2rem,6vw,3.7rem);line-height:1.1;letter-spacing:-.035em}}h2{{margin-top:2em}}.eyebrow{{color:#9a5f24;text-transform:uppercase;letter-spacing:.06em;font-size:.75rem}}.lead{{font-size:1.2rem}}.button{{display:inline-block;background:#1f211d;color:white;padding:12px 22px;border-radius:30px;text-decoration:none}}footer{{border-top:1px solid #ecebe6;color:#5a5c56;font-size:.9rem}}</style></head><body><header><a href="/">Sri Sri Thakur</a> · <a href="/library">Digital Library</a></header><main><p class="eyebrow">{esc(group)} · {esc(fmt.upper())}</p><h1>{esc(title)}</h1><p class="lead">{esc(description)}</p>{introduction}<h2>Resource details</h2><p>Collection: {esc(category or group)}<br>Language: {esc(language)}<br>Format: {esc(fmt)}</p>{source_credit}<h2>Open the resource</h2>{action}<p><a href="/library">← Return to the library</a></p></main><footer>Independent, non-commercial initiative. Not affiliated with Satsang, Deoghar.</footer></body></html>'''
         path = ROOT / 'library' / slug / 'index.html'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(page, encoding='utf-8')
         entries.append(f'  <url><loc>{canonical}</loc></url>')
+        redirects.append(f'/library/resource-{rid} /library/{slug} 301')
     block = start + '\n' + '\n'.join(entries) + '\n' + end + '\n'
     if '</urlset>' not in sitemap:
         raise ValueError('Sitemap is missing its closing tag')
     (ROOT / 'sitemap.xml').write_text(sitemap.replace('</urlset>', block + '</urlset>'), encoding='utf-8')
+    redirects_path = ROOT / '_redirects'
+    rules = redirects_path.read_text(encoding='utf-8')
+    rs, re_ = '# CATALOG REDIRECTS START', '# CATALOG REDIRECTS END'
+    if rs in rules:
+        rules = rules[:rules.index(rs)] + rules[rules.index(re_)+len(re_):]
+    redirects_path.write_text(rules.rstrip()+'\n\n'+rs+'\n'+'\n'.join(redirects)+'\n'+re_+'\n', encoding='utf-8')
+    (ROOT / 'data/library/resources.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':'))+'\n', encoding='utf-8')
     print(f'Built {len(entries)} catalog pages; {len(REVIEWED)} reviewed pages retained')
 
 if __name__ == '__main__':
