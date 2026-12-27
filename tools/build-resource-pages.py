@@ -16,6 +16,18 @@ REVIEWED = {
     5: ('the-message-volume-5', 'The Message, Volume V: Principles of Conduct',
         'The fifth volume of The Message collects Sri Sri Thakur Anukulchandra’s dictations on principles of conduct. Its introduction focuses on the formation of character and on consistency between a person’s principles and everyday behaviour.',
         'The introduction discusses qualities such as honesty, responsibility, patience and consideration for others. It also places conduct within the work’s wider understanding of devotion to a living ideal and the growth of one’s surroundings.'),
+    4: ('the-message-volume-4', 'The Message, Volume IV: Society and Public Life',
+        'The fourth volume of The Message collects Sri Sri Thakur Anukulchandra’s dictations on politics, law and administration, social life, and resistance to evil. Its introduction describes the collection as addressing both individual welfare and the life of society.',
+        'The introduction outlines chapters on government and justice, family and social organisation, and responses to wrongdoing. It notes that the individual dictations arose in particular historical circumstances, although those backgrounds are not supplied for each saying.'),
+    6: ('the-message-volume-6', 'The Message, Volume VI: Character and Behaviour',
+        'The sixth volume of The Message brings together Sri Sri Thakur Anukulchandra’s dictations on character and behaviour. Its introduction considers character through thoughts, words, actions and motives, and their expression in everyday habits.',
+        'The introduction presents devotion to a living ideal as central to its understanding of personal development. It also describes the book as depicting varied traits, weaknesses and virtues to encourage reflection on one’s own conduct and relationships.'),
+    8: ('the-message-volume-8', 'The Message, Volume VIII: Education and Other Subjects',
+        'The eighth volume of The Message gathers Sri Sri Thakur Anukulchandra’s dictations under education, philosophy, science, psychology, health and economics. Its introduction describes these subjects as interconnected aspects of life.',
+        'The introduction discusses education in relation to habits, individual abilities and the example of parents and teachers. It introduces sections on philosophical and scientific inquiry as well as health, while presenting the volume from the editor’s devotional perspective.'),
+    13: ('lords-prayer', 'Lord’s Prayer: Sri Sri Thakur Anukulchandra',
+        'Lord’s Prayer is a collection of prayers attributed to Sri Sri Thakur Anukulchandra. The foreword to the linked edition describes them as originally given in English and intended for devotional use.',
+        'The PDF includes a foreword dated 1949 and a publisher’s preface to the second edition dated 1990. Readers can consult the original edition for the prayers and their devotional context.'),
 }
 
 def e(value):
