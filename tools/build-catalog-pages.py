@@ -102,6 +102,9 @@ def build():
         path.write_text(page, encoding='utf-8')
         entries.append(f'  <url><loc>{canonical}</loc></url>')
         redirects.append(f'/library/resource-{rid} /library/{slug} 301')
+        for old_slug in item.get('previousSlugs', []):
+            if old_slug != slug:
+                redirects.append(f'/library/{old_slug} /library/{slug} 301')
     block = start + '\n' + '\n'.join(entries) + '\n' + end + '\n'
     if '</urlset>' not in sitemap:
         raise ValueError('Sitemap is missing its closing tag')
