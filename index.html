@@ -281,6 +281,11 @@ main section.view{padding-block:0 40px}
 .toolbar{display:grid;gap:16px;margin-bottom:28px}
 .input{display:flex;align-items:center;gap:10px;border:1px solid var(--line-2);background:var(--surface);border-radius:12px;padding:0 14px;height:48px}
 .input svg{width:18px;height:18px;color:var(--fg-3);flex-shrink:0}
+.library-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.library-select{appearance:none;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);color:var(--fg-2);font:inherit;font-size:.86rem;padding:8px 34px 8px 14px;min-height:38px}
+.library-summary{font-size:.9rem;color:var(--fg-2);margin:-4px 0 20px}
+.library-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.library-load{display:block;margin:30px auto 0}
 .input input{border:0;background:none;outline:none;font:inherit;color:var(--fg);flex:1;min-width:0}
 .record{display:grid;grid-template-columns:1fr auto;gap:8px 24px;padding:22px 0;border-bottom:1px solid var(--line);align-items:start}
 .record:first-child{border-top:1px solid var(--line)}
@@ -686,17 +691,22 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding-block:56px 40px;
     <p class="eyebrow">Digital Library</p>
     <h1>His books, discourses and magazines</h1>
     <p class="bn">গ্রন্থাগার</p>
-    <p class="lede">A catalogue of the published works of Sri Sri Thakur Anukulchandra. Every entry shows its language, translations and source.</p>
+    <p class="lede">Search books, prayers, archives, photographs and more. Each resource opens at its original source unless a rights-cleared copy is later approved for hosting here.</p>
   </div>
   <div class="wrap block">
-    <div class="note" style="margin-bottom:28px"><svg><use href="#i-info"/></svg><span>Banglapedia records 94 books by Sri Sri Thakur, 82 in Bengali and 12 in English, and many have been translated into other Indian languages. This catalogue starts with his best-known works and grows as each entry is checked against a printed edition. The books are published by Satsang Publishing House, Deoghar, and are not hosted on this site. For a copy, ask at your nearest <a href="/map">Satsang Vihar</a>.</span></div>
+    <div class="note" style="margin-bottom:28px"><svg><use href="#i-info"/></svg><span>Most resources in this catalogue are linked to <a href="https://srisrithakuranukulchandra.com/" target="_blank" rel="noopener noreferrer">srisrithakuranukulchandra.com</a>, with thanks to its contributors. Resources remain on their original websites and open there. We hope this collection helps visitors discover material for learning and educational work.</span></div>
     <div class="toolbar">
-      <div class="input"><svg><use href="#i-search"/></svg><input id="lq" type="search" placeholder="Search titles, e.g. Satyanusaran" aria-label="Search library"></div>
-      <div class="filter-row" id="lTypes" role="group" aria-label="Filter by type"></div>
+      <div class="input"><svg><use href="#i-search"/></svg><input id="lq" type="search" placeholder="Search titles, collections or languages" aria-label="Search library"></div>
+      <div class="library-controls">
+        <div class="filter-row" id="lTypes" role="group" aria-label="Filter by collection"></div>
+        <label class="small muted" for="lLanguage">Language <select class="library-select" id="lLanguage"></select></label>
+      </div>
     </div>
+    <p class="library-summary" id="lSummary" aria-live="polite">Loading the resource catalogue…</p>
     <div class="grid g3" id="lGrid"></div>
+    <button class="btn btn-ghost library-load" id="lMore" type="button" hidden>Show more resources</button>
     <div class="lib-sources">
-      <h2>Sources</h2>
+      <h2>Catalog and source policy</h2>
       <ol id="lSources"></ol>
       <p class="small muted">Found an error, or have a printed edition we can check against? <a href="/contact">Write to us</a>.</p>
     </div>
@@ -1140,18 +1150,53 @@ function renderTeachings(){
 $("#timeline").innerHTML=TIMELINE.map(e=>`<div class="tl"><div class="yr">${e.y}<small>${e.d}</small></div><div class="rail"><span class="dot"></span></div><div class="body"><h3>${e.h}</h3><p>${e.p}</p><span class="chip pending" style="width:max-content">Pending verification · source to be cited</span></div></div>`).join("");
 
 /* ---------- LIBRARY ---------- */
-const lState={type:"All",q:""};
-const TYPES=["All","Books","Discourses","Magazines"];
-$("#lTypes").innerHTML=TYPES.map(t=>`<button class="fchip" type="button" data-t="${t}">${t}</button>`).join("");
-$$("#lTypes .fchip").forEach(b=>b.addEventListener("click",()=>{lState.type=b.dataset.t;renderLib()}));
-$("#lq").addEventListener("input",e=>{lState.q=e.target.value;renderLib()});
-$("#lSources").innerHTML=Object.values(LSRC).map(x=>`<li>${x.u?`<a href="${x.u}" target="_blank" rel="noopener">${x.c}</a>`:x.c}</li>`).join("");
-function renderLib(){
-  $$("#lTypes .fchip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===lState.type));
-  const q=norm(lState.q);
-  const list=BOOKS.filter(b=>(lState.type==="All"||b.type===lState.type)&&(!q||norm(b.t+" "+b.bn+" "+b.d).includes(q)));
-  $("#lGrid").innerHTML=list.length?list.map(bookCard).join(""):`<p class="empty" style="grid-column:1/-1">Nothing here yet for that search.</p>`;
+const lState={group:"All",language:"All",q:"",page:1};
+const LIBRARY_PAGE_SIZE=24;
+let LIBRARY=[];
+const libraryText=item=>[item.title,item.category,item.group,item.language,item.format].join(" ");
+const safeUrl=url=>typeof url==="string"&&/^(https?:\/\/|\/)/.test(url)?url:"";
+function libraryCard(item){
+  const url=safeUrl(item.url), sourcePage=safeUrl(item.sourcePage), tone=["#8E5520","#13235B","#5E4A3A","#6B5B3E","#3F5560"][Number(item.id)%5];
+  const location=item.delivery==="hosted"?"Hosted here with permission":"Original source";
+  return `<article class="card book"><div class="spine en" style="background:${tone}">${esc((item.format||"Link").toUpperCase())}</div><div style="display:grid;gap:8px;min-width:0"><span class="eyebrow">${esc(item.group)} · ${esc(item.format)}</span><h3>${esc(item.title)}</h3><p class="small muted">${esc(item.category||"Resource")} · ${esc(item.language)}</p><div class="meta"><span>${esc(location)}</span></div><div class="library-actions">${url?`<a class="textlink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${item.delivery==="hosted"?"Open resource":"Open source"}</a>`:"<span class=\"small muted\">Source link unavailable</span>"}${sourcePage&&sourcePage!==url?`<a class="small" href="${esc(sourcePage)}" target="_blank" rel="noopener noreferrer">Collection page</a>`:""}</div></div></article>`;
 }
+function filteredLibrary(){
+  const q=norm(lState.q);
+  return LIBRARY.filter(item=>(lState.group==="All"||item.group===lState.group)&&(lState.language==="All"||item.language===lState.language)&&(!q||norm(libraryText(item)).includes(q)));
+}
+function renderLibraryFilters(){
+  const groups=["All",...new Set(LIBRARY.map(item=>item.group).filter(Boolean))];
+  $("#lTypes").innerHTML=groups.map(group=>`<button class="fchip" type="button" data-group="${esc(group)}">${esc(group)}</button>`).join("");
+  $$("#lTypes .fchip").forEach(button=>button.addEventListener("click",()=>{lState.group=button.dataset.group;lState.page=1;renderLib()}));
+  const languages=["All",...new Set(LIBRARY.map(item=>item.language).filter(Boolean).sort((a,b)=>a.localeCompare(b)))];
+  $("#lLanguage").innerHTML=languages.map(language=>`<option value="${esc(language)}">${esc(language)}</option>`).join("");
+  $("#lLanguage").addEventListener("change",event=>{lState.language=event.target.value;lState.page=1;renderLib()});
+}
+function renderLib(){
+  if(!LIBRARY.length){
+    $("#lGrid").innerHTML=BOOKS.map(bookCard).join("");
+    return;
+  }
+  $$("#lTypes .fchip").forEach(button=>button.setAttribute("aria-pressed",button.dataset.group===lState.group));
+  $("#lLanguage").value=lState.language;
+  const list=filteredLibrary(), shown=list.slice(0,lState.page*LIBRARY_PAGE_SIZE);
+  $("#lSummary").textContent=`${list.length.toLocaleString("en-IN")} resources found. Files open at their original source unless marked as hosted here with permission.`;
+  $("#lGrid").innerHTML=shown.length?shown.map(libraryCard).join(""):`<p class="empty" style="grid-column:1/-1">No resources match that search. Try a title, collection or another language.</p>`;
+  $("#lMore").hidden=shown.length>=list.length;
+}
+$("#lq").addEventListener("input",event=>{lState.q=event.target.value;lState.page=1;renderLib()});
+$("#lMore").addEventListener("click",()=>{lState.page+=1;renderLib()});
+fetch("/data/library/resources.json").then(response=>response.ok?response.json():Promise.reject(new Error("catalogue unavailable"))).then(catalog=>{
+  LIBRARY=Array.isArray(catalog.resources)?catalog.resources.filter(item=>item&&item.title):[];
+  if(!LIBRARY.length)throw new Error("catalogue empty");
+  renderLibraryFilters();
+  $("#lSources").innerHTML=`<li>Catalogued from the reviewed Thakur Resource Catalog. It contains ${LIBRARY.length.toLocaleString("en-IN")} entries and preserves each original source URL.</li><li>${esc(catalog.rehostingPolicy||"Files remain at their original source unless explicitly rights-cleared for hosting.")}</li>`;
+  renderLib();
+}).catch(()=>{
+  $("#lSummary").textContent="The full catalogue could not load. Showing the verified starter collection.";
+  $("#lSources").innerHTML=Object.values(LSRC).map(source=>`<li>${source.u?`<a href="${esc(source.u)}" target="_blank" rel="noopener noreferrer">${esc(source.c)}</a>`:esc(source.c)}</li>`).join("");
+  renderLib();
+});
 
 /* ---------- MAP ---------- */
 const mState={area:"All",st:"All",q:"",sel:0,loaded:false};
