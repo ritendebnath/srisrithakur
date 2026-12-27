@@ -28,6 +28,9 @@ REVIEWED = {
     13: ('lords-prayer', 'Lord’s Prayer: Sri Sri Thakur Anukulchandra',
         'Lord’s Prayer is a collection of prayers attributed to Sri Sri Thakur Anukulchandra. The foreword to the linked edition describes them as originally given in English and intended for devotional use.',
         'The PDF includes a foreword dated 1949 and a publisher’s preface to the second edition dated 1990. Readers can consult the original edition for the prayers and their devotional context.'),
+    150: ('in-search-of-life-debesh-patra', 'In Search of Life: Sri Sri Thakur Shows Light',
+        'In Search of Life: Sri Sri Thakur Shows Light is an article by Dr. Debesh C. Patra. It presents the author’s interpretation of Sri Sri Thakur Anukulchandra’s ideas as a framework for considering life in contemporary society.',
+        'The article is arranged in two parts. The first discusses broad human questions including birth, heredity, destiny and the idea of an avatar; the second turns to personal practice, devotion, social relations and conduct. These are the author’s interpretations, rather than a work authored by Sri Sri Thakur.'),
 }
 
 def e(value):
@@ -49,7 +52,7 @@ def build():
 <link rel="icon" href="/images/favicon-32.png" sizes="32x32">
 <style>body{{margin:0;color:#1f211d;background:#fff;font:16px/1.7 system-ui,sans-serif}}a{{color:#86531f}}header,main,footer{{max-width:760px;margin:auto;padding:24px}}header{{border-bottom:1px solid #ecebe6}}header a{{text-decoration:none;font-weight:600}}main{{padding-top:64px;padding-bottom:80px}}h1{{font-size:clamp(2.2rem,6vw,3.7rem);line-height:1.1;letter-spacing:-.035em}}h2{{margin-top:2.3em}}.eyebrow{{color:#9a5f24;text-transform:uppercase;letter-spacing:.06em;font-size:.75rem}}.lead{{font-size:1.2rem}}.meta{{color:#5a5c56}}.download{{display:inline-block;background:#1f211d;color:white;padding:12px 22px;border-radius:30px;text-decoration:none}}footer{{border-top:1px solid #ecebe6;color:#5a5c56;font-size:.9rem}}:focus-visible{{outline:2px solid #b87532;outline-offset:3px}}</style></head>
 <body><header><a href="/">Sri Sri Thakur</a> · <a href="/library">Digital Library</a></header><main>
-<p class="eyebrow">Thakur’s works · English · {e(item['format'].upper())}</p><h1>{e(title)}</h1>
+<p class="eyebrow">{e('Article about Sri Sri Thakur' if resource_id == 150 else 'Thakur’s works')} · English · {e(item['format'].upper())}</p><h1>{e(title)}</h1>
 <p class="lead">{e(intro)}</p><h2>About this volume</h2><p>{e(context)}</p>
 <p class="meta">This introduction is based on the opening pages of the linked edition and the source collection. The file is hosted by <a href="{e(item['sourcePage'])}">srisrithakuranukulchandra.com</a>; credit and thanks to its contributors.</p>
 <h2>Read or download</h2><p>Open the original PDF on the source website. Your browser may offer a download option.</p><p><a class="download" href="{e(item['sourceUrl'])}" rel="noopener noreferrer">Open the original PDF</a></p>
